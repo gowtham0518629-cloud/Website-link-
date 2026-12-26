@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Event registration</title>
+<meta name="claude:search" content="An event registration form with field validation. A visitor enters their name, contact details, ticket type and number of seats, then registers. It looks like an admission ticket with a marigold stub. Also known as an RSVP or sign-up form.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e9e6f2;--card:#fff;--ink:#27184a;--mute:#645a80;--line:#bdb5d3;--stub:#ffb627;--stubink:#27184a;--err:#b3173b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#140e24;--card:#211838;--ink:#f1edfc;--mute:#b3a9ce;--line:#55487a;--err:#ff8fa6}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#140e24;--card:#211838;--ink:#f1edfc;--mute:#b3a9ce;--line:#55487a;--err:#ff8fa6}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:34rem;margin:2rem auto;padding:0 1rem}
+header{background:var(--stub);color:var(--stubink);padding:1.5rem;border-radius:18px 18px 0 0;border-bottom:3px dashed var(--stubink)}
+h1{font-size:2.2rem;line-height:1.05;margin:0 0 .5rem;font-weight:800}
+header p{margin:0}
+.box{background:var(--card);padding:1.5rem;border-radius:0 0 18px 18px}
+label{display:block;font-weight:600;margin-top:1rem}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:.65rem;margin-top:.25rem}
+input[type=checkbox]{width:auto;margin-right:.5rem}
+:focus-visible{outline:3px solid var(--stub);outline-offset:2px}
+[aria-invalid=true]{border-color:var(--err)}
+.err{color:var(--err);font-size:.9rem;min-height:0}
+button{width:100%;margin-top:1.25rem;padding:.8rem;font:600 1.05rem "Bricolage Grotesque",system-ui,sans-serif;background:var(--ink);color:var(--card);border:0;border-radius:8px;cursor:pointer}
+button:disabled{opacity:.6}
+#status{font-weight:600}
+#list{margin-top:1.5rem;overflow-x:auto;font-size:.9rem}
+td,th{text-align:left;padding:.3rem .8rem .3rem 0;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Event registration</h1>
+<p>Reserve your seat. Date and venue to be announced.</p>
+</header>
+<div class="box">
+<form id="f" novalidate>
+<label for="name">Full name</label><input id="name" autocomplete="name" maxlength="80"><div class="err" id="e-name"></div>
+<label for="email">Email</label><input id="email" type="email" autocomplete="email" maxlength="120"><div class="err" id="e-email"></div>
+<label for="phone">Mobile number</label><input id="phone" type="tel" autocomplete="tel" maxlength="18"><div class="err" id="e-phone"></div>
+<label for="ticket">Ticket type</label><select id="ticket"><option value="">Choose one</option><option>General</option><option>Student</option><option>VIP</option></select><div class="err" id="e-ticket"></div>
+<label for="seats">Number of seats (1 to 5)</label><input id="seats" type="number" min="1" max="5" value="1"><div class="err" id="e-seats"></div>
+<label><input id="agree" type="checkbox">I agree that the organiser may contact me about this event</label><div class="err" id="e-agree"></div>
+<button id="go">Register</button>
+<p id="status" role="status"></p>
+</form>
+<div id="list"></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const rules={
+ name:v=>/^[\p{L}\p{M}][\p{L}\p{M} .'’-]{1,}$/u.test(v)?"":"Enter your name using at least 2 letters.",
+ email:v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)?"":"Enter an email like name@example.com.",
+ phone:v=>{const d=v.replace(/[\s-]/g,"");return /^(\+91)?[6-9]\d{9}$/.test(d)||/^\+(?!91)\d{8,15}$/.test(d)?"":"Enter a 10-digit mobile number, or include your country code."},
+ ticket:v=>v?"":"Choose a ticket type.",
+ seats:v=>/^[1-5]$/.test(v)?"":"Enter a whole number from 1 to 5.",
+ agree:()=>$("agree").checked?"":"Tick the box to continue."
+};
+function check(k){const m=rules[k]($(k).value.trim());$("e-"+k).textContent=m;$(k).setAttribute("aria-invalid",!!m);$(k).setAttribute("aria-describedby","e-"+k);return !m}
+for(const k in rules){$(k).addEventListener("blur",()=>check(k));$(k).addEventListener("input",()=>{if($(k).getAttribute("aria-invalid")==="true")check(k)})}
+const ready=(async()=>{
+ if(!window.claude)return null;
+ const db=await claude.use("db"),user=await claude.use("user");
+ if(!db||!user)return null;
+ const id=await user.id();
+ db.collection("registrations").onSnapshot(s=>{
+  const box=$("list");box.textContent="";
+  if(!s.docs.length)return;
+  const h=document.createElement("h2");h.textContent="Saved registrations ("+s.docs.length+")";
+  const t=document.createElement("table");
+  for(const d of s.docs){const r=t.insertRow(),x=d.data();for(const k of ["name","email","phone","ticket","seats"])r.insertCell().textContent=x[k]??""}
+  box.append(h,t);
+ },()=>{});
+ return {db,id};
+})().catch(()=>null);
+$("f").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const bad=Object.keys(rules).filter(k=>!check(k));
+ if(bad.length){$(bad[0]).focus();$("status").textContent="Fix the highlighted fields.";return}
+ $("go").disabled=true;$("status").textContent="Registering…";
+ const data={};for(const k of ["name","email","phone","ticket","seats"])data[k]=$(k).value.trim();
+ try{
+  const c=await ready;
+  if(!c)throw 0;
+  await c.db.doc("registrations/"+c.id).set(data);
+  $("status").textContent="Registered. "+data.seats+" "+data.ticket+" seat(s) saved for "+data.name+".";
+ }catch{$("status").textContent="Your registration was not saved. Sign in, or ask the organiser for access, then try again."}
+ $("go").disabled=false;
+});
+</script>
+</body>
+</html>
